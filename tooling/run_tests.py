@@ -56,6 +56,9 @@ def main():
     with open("test-results/summary.json", "w") as f:
         json.dump(report, f, indent=2)
 
+    if report["total"] == 0:
+        print("No Stencil tests discovered.", file=sys.stderr)
+        sys.exit(1)
     if report["failed"] > 0:
         sys.exit(1)
 
