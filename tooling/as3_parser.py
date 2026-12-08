@@ -336,27 +336,45 @@ def validate_as3_file(filepath: str) -> Dict[str, Any]:
         "tokens": len(tokens)
     }
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("Usage: python3 as3_parser.py <source_file_or_dir>")
-        sys.exit(1)
-
-    target = sys.argv[1]
-    if os.path.isfile(target):
-        res = validate_as3_file(target)
-        print(f"Validated {target}: {res}")
-    else:
-        total_files = 0
-        total_classes = 0
-        for root, _, files in os.walk(target):
-            for f in sorted(files):
-                if f.endswith(".as"):
-                    full_path = os.path.join(root, f)
+def main(targets):
+    if not targets:
+        print("Usage: python3 as3_parser.py <source_file_or_dir> [...]",
+              file=sys.stderr)
+        return 1
+    for target in targets:
+        try:
+            if os.path.isfile(target):
+                try:
+                    result = validate_as3_file(target)
+                except Exception as exc:
+                    raise ValueError(f"could not parse source: {exc}") from exc
+                print(f"Validated {target}: {result}")
+                continue
+            if not os.path.isdir(target):
+                raise ValueError("source path does not exist")
+            total_files = 0
+            total_types = 0
+            for root, dirs, files in os.walk(target):
+                dirs.sort()
+                for filename in sorted(files):
+                    if not filename.endswith(".as"):
+                        continue
+                    path = os.path.join(root, filename)
                     try:
-                        info = validate_as3_file(full_path)
-                        total_files += 1
-                        total_classes += info["classes"] + info["interfaces"]
-                    except Exception as e:
-                        print(f"Error in {full_path}: {e}")
-                        sys.exit(1)
-        print(f"Successfully parsed and validated {total_files} ActionScript files ({total_classes} types).")
+                        info = validate_as3_file(path)
+                    except Exception as exc:
+                        raise ValueError(f"{path}: {exc}") from exc
+                    total_files += 1
+                    total_types += info["classes"] + info["interfaces"]
+            if not total_files:
+                raise ValueError("no ActionScript files found")
+            print(f"Successfully parsed and validated {total_files} ActionScript files "
+                  f"({total_types} types) in {target}.")
+        except (OSError, ValueError) as exc:
+            print(f"Error in {target}: {exc}", file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
