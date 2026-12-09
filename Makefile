@@ -26,7 +26,7 @@ verify:
 	$(PYTHON) tooling/run_tests.py
 
 build:
-	@bash scripts/build.sh
+	@PYTHON="$(PYTHON)" bash scripts/build.sh
 
 demo:
 	@bash scripts/demo.sh
