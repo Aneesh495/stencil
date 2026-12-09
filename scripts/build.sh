@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+
 echo "=========================================================="
 echo " Building and Verifying Stencil ActionScript 3 Modules"
 echo "=========================================================="
 
-python3 tooling/as3_parser.py src/ test/
+"${PYTHON:-python3}" tooling/as3_parser.py src/ test/
 
 echo ""
-echo "Verification build succeeded: 122 ActionScript source files parsed."
+echo "Verification build succeeded."
