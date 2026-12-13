@@ -64,6 +64,7 @@ class AS3Lexer:
                     continue
                 elif next_c == '*':
                     # Multi-line or doc comment
+                    start_line, start_col = self.line, self.col
                     self.pos += 2
                     self.col += 2
                     while self.pos + 1 < self.length and not (self.source[self.pos] == '*' and self.source[self.pos + 1] == '/'):
@@ -73,8 +74,37 @@ class AS3Lexer:
                         else:
                             self.col += 1
                         self.pos += 1
+                    if self.pos + 1 >= self.length:
+                        raise SyntaxError(f"Line {start_line}, column {start_col}: unterminated block comment")
                     self.pos += 2
                     self.col += 2
+                    continue
+
+            # Regex literals in expression-leading positions. A slash after an
+            # identifier, number, or closing parenthesis remains division.
+            if c == '/' and (not tokens or tokens[-1].value in (
+                    '(', '[', '{', '=', ',', ':', ';', '!', '?', 'return')):
+                end = self.pos + 1
+                bracket = False
+                while end < self.length and self.source[end] not in '\r\n':
+                    symbol = self.source[end]
+                    if symbol == '\\':
+                        end += 2
+                        continue
+                    if symbol == '[':
+                        bracket = True
+                    elif symbol == ']':
+                        bracket = False
+                    elif symbol == '/' and not bracket:
+                        end += 1
+                        while end < self.length and self.source[end].isalpha():
+                            end += 1
+                        tokens.append(Token("REGEXP", self.source[self.pos:end], self.line, self.col))
+                        self.col += end - self.pos
+                        self.pos = end
+                        break
+                    end += 1
+                if self.pos == end:
                     continue
 
             # String literals
@@ -98,9 +128,10 @@ class AS3Lexer:
                             self.col += 1
                         val += self.source[self.pos]
                         self.pos += 1
-                if self.pos < self.length:
-                    self.pos += 1
-                    self.col += 1
+                if self.pos == self.length:
+                    raise SyntaxError(f"Line {start_line}, column {start_col}: unterminated string")
+                self.pos += 1
+                self.col += 1
                 tokens.append(Token("STRING", val, start_line, start_col))
                 continue
 
@@ -198,6 +229,10 @@ class AS3Parser:
         self.pos += 1
         return tok
 
+    def is_punctuation(self, value: str) -> bool:
+        token = self.peek()
+        return token.type == "PUNCT" and token.value == value
+
     def parse_file(self) -> Dict[str, Any]:
         result = {
             "package": "",
@@ -216,7 +251,7 @@ class AS3Parser:
             result["package"] = pkg_name.strip()
 
             # Imports and type declarations inside package
-            while self.peek().value != "}" and self.peek().type != "EOF":
+            while self.peek().type != "EOF" and not self.is_punctuation("}"):
                 if self.peek().value == "import":
                     self.consume("KEYWORD", "import")
                     imp_name = ""
@@ -233,8 +268,9 @@ class AS3Parser:
                 else:
                     self.pos += 1
 
-            if self.peek().value == "}":
-                self.consume("PUNCT", "}")
+            if not self.is_punctuation("}"):
+                raise SyntaxError(f"Line {self.peek().line}: expected closing package brace")
+            self.consume("PUNCT", "}")
 
         return result
 
@@ -268,10 +304,10 @@ class AS3Parser:
         depth = 1
         while depth > 0 and self.peek().type != "EOF":
             tok = self.peek()
-            if tok.value == "{":
+            if self.is_punctuation("{"):
                 depth += 1
                 self.pos += 1
-            elif tok.value == "}":
+            elif self.is_punctuation("}"):
                 depth -= 1
                 self.pos += 1
             elif depth == 1 and tok.value in ("public", "protected", "private", "internal", "function", "var", "const"):
@@ -305,6 +341,9 @@ class AS3Parser:
                     self.pos += 1
             else:
                 self.pos += 1
+
+        if depth:
+            raise SyntaxError(f"Line {self.peek().line}: expected closing {kind} brace")
 
         return {
             "kind": kind,
