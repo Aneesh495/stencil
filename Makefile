@@ -7,9 +7,9 @@ all: test bench
 help:
 	@echo "Stencil Build & Test Automation Suite"
 	@echo "======================================"
-	@echo "make test     : Run complete 80-test AS3 verification suite"
+	@echo "make test     : List ActionScript test declarations (no runtime execution)"
 	@echo "make bench    : Execute high-throughput computational geometry benchmarks"
-	@echo "make verify   : Run full AST parsing and runtime test execution"
+	@echo "make verify   : Check source structure and inventory test declarations"
 	@echo "make build    : Parse and typecheck all ActionScript 3 modules"
 	@echo "make demo     : Generate sample vector SVG and binary PDF documents"
 	@echo "make serve    : Launch local HTTP server for interactive Web Studio"
