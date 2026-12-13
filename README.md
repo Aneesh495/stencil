@@ -90,15 +90,15 @@ Run on Apple Silicon via `make bench`:
 
 ## Verification & Test Harness
 
-Stencil includes a zero-dependency ActionScript 3 lexical analyzer, AST parser, and runtime execution engine in `tooling/`:
-- **80/80 Tests Passing** across 30 verification suites with 100% pass rate.
-- Covers edge cases such as collinear clipping singularities, degenerate curve velocities, simplex cycles, and cyclic tree moves.
+Stencil's Python tools check ActionScript source structure and inventory test
+declarations. They do not execute ActionScript. The JSON inventory reports
+`mode: discovery-only` and `executed: 0`; it is not a behavioral test result.
 
 ```bash
-# Run complete test verification suite
+# List the ActionScript test declarations
 make test
 
-# Verify all 122 ActionScript source files
+# Check source structure as well as discovery
 make verify
 ```
 
@@ -155,7 +155,7 @@ stencil/
 git clone https://github.com/Aneesh495/stencil.git
 cd stencil
 
-# Run the test suite (80/80 passing)
+# List ActionScript test declarations (no runtime execution)
 make test
 
 # Run high-throughput performance benchmarks
