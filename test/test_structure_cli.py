@@ -1,5 +1,7 @@
 """Exercise the structural validator as users run it from the shell."""
+import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -53,6 +55,37 @@ class StructureCliTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("'classes': 1", result.stdout)
+
+
+    def test_discovery_does_not_claim_a_throwing_method_passed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(VALIDATOR.parent, root / "tooling")
+            (root / "test").mkdir()
+            fixture = root / "test" / "ContraryTest.as"
+            fixture.write_text(
+                'package { public class ContraryTest { public function testAlwaysFails():void '
+                '{ throw new Error("fixture was executed"); } } }', encoding="utf-8"
+            )
+            result = subprocess.run(
+                [sys.executable, str(root / "tooling/run_tests.py")],
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("no ActionScript test bodies executed", result.stdout)
+            self.assertNotIn("passed", result.stdout.lower())
+            report = json.loads((root / "test-results/summary.json").read_text())
+            self.assertEqual(report["mode"], "discovery-only")
+            self.assertEqual(report["executed"], 0)
+            self.assertEqual(report["suites"][0]["methods"], ["testAlwaysFails"])
+            self.assertNotIn("passed", report)
+            standalone = subprocess.run(
+                [sys.executable, str(root / "tooling/as3_vm.py")], cwd=root,
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(standalone.returncode, 0, standalone.stderr)
+            self.assertIn("no ActionScript test bodies executed", standalone.stdout)
+            self.assertNotIn("passed", standalone.stdout.lower())
 
 
 if __name__ == "__main__":
