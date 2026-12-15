@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=========================================================="
-echo " Running Stencil ActionScript 3 Test Suite"
-echo "=========================================================="
-
-python3 tooling/run_tests.py
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+exec "${PYTHON:-python3}" "$root/tooling/run_tests.py"
