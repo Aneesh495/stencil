@@ -336,7 +336,13 @@ class AS3Parser:
                         self.consume()
 
                     func_name = self.consume().value
-                    methods.append({"name": func_name, "isGetter": is_get, "isSetter": is_set, "modifiers": member_mods})
+                    # Inspect the signature without consuming it; structural parsing
+                    # still walks the original token stream.
+                    no_args = (self.is_punctuation("(") and
+                               self.tokens[self.pos + 1].type == "PUNCT" and
+                               self.tokens[self.pos + 1].value == ")")
+                    methods.append({"name": func_name, "isGetter": is_get, "isSetter": is_set,
+                                    "modifiers": member_mods, "hasNoArguments": no_args})
                 else:
                     self.pos += 1
             else:
