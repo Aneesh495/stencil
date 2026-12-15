@@ -89,6 +89,27 @@ class StructureCliTest(unittest.TestCase):
 
 
 
+    def test_discovery_shell_entrypoint_from_another_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "stencil copy"
+            shutil.copytree(VALIDATOR.parent, root / "tooling")
+            (root / "scripts").mkdir()
+            source = VALIDATOR.parents[1] / "scripts/test.sh"
+            shutil.copyfile(source, root / "scripts/test.sh")
+            (root / "test").mkdir()
+            (root / "test" / "ProbeTest.as").write_text(
+                "package { public class ProbeTest { public function testProbe():void {} } }",
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                ["bash", str(root / "scripts/test.sh")], cwd=directory,
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("Running", result.stdout)
+            self.assertIn("no ActionScript test bodies executed", result.stdout)
+            self.assertTrue((root / "test-results/summary.json").is_file())
+
     def test_inventory_counts_only_real_zero_argument_suite_methods(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
