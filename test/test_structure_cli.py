@@ -88,5 +88,40 @@ class StructureCliTest(unittest.TestCase):
             self.assertNotIn("passed", standalone.stdout.lower())
 
 
+
+    def test_inventory_counts_only_real_zero_argument_suite_methods(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(VALIDATOR.parent, root / "tooling")
+            (root / "test").mkdir()
+            (root / "test" / "EchoTest.as").write_text(
+                """package demo {
+                    public class EchoTest {
+                        // public function testComment():void {}
+                        /* public function testBlock():void {} */
+                        private var example:String = "public function testString()";
+                        public function testParam(input:int):void {}
+                        public function testSpaced ( ):void {}
+                        public static function testStatic():void {}
+                        public function get testAccessor():int { return 0; }
+                        public function testLiteral():void {
+                            var text:String = "public function testNested()";
+                        }
+                    }
+                    internal class Helper { public function testWrongClass():void {} }
+                }""", encoding="utf-8",
+            )
+            result = subprocess.run(
+                [sys.executable, str(root / "tooling/run_tests.py")],
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads((root / "test-results/summary.json").read_text())
+            self.assertEqual(report["suites"], [
+                {"suite": "EchoTest", "methods": ["testLiteral", "testSpaced"]},
+            ])
+            self.assertEqual(report["executed"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
