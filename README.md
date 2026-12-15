@@ -1,7 +1,7 @@
 # Stencil
 
 [![ActionScript 3](https://img.shields.io/badge/Language-ActionScript%203-red.svg)](https://github.com/Aneesh495/stencil)
-[![Tests Passing](https://img.shields.io/badge/Tests-80%2F80%20Passed-brightgreen.svg)](https://github.com/Aneesh495/stencil)
+[![Source structure](https://github.com/Aneesh495/stencil/actions/workflows/verify-structure.yml/badge.svg)](https://github.com/Aneesh495/stencil/actions/workflows/verify-structure.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-success.svg)](https://github.com/Aneesh495/stencil)
 

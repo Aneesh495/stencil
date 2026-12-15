@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Inventory ActionScript 3 test declarations without an ActionScript runtime."""
 import os
-import re
+
+from as3_parser import AS3Lexer, AS3Parser
 
 
 class StencilVM:
@@ -23,7 +24,17 @@ class StencilVM:
             if not name.endswith("Test"):
                 continue
             with open(filepath, encoding="utf-8") as source:
-                methods = sorted(set(re.findall(r"public function (test\w+)\(\)", source.read())))
+                parsed = AS3Parser(AS3Lexer(source.read()).tokenize()).parse_file()
+            suite_class = name.rsplit(".", 1)[-1]
+            methods = sorted({
+                method["name"]
+                for cls in parsed["classes"] if cls["name"] == suite_class
+                for method in cls["methods"]
+                if method["name"].startswith("test") and len(method["name"]) > 4
+                and "public" in method["modifiers"] and "static" not in method["modifiers"]
+                and not method["isGetter"] and not method["isSetter"]
+                and method["hasNoArguments"]
+            })
             if methods:
                 suites.append({"suite": name, "methods": methods})
         return {
