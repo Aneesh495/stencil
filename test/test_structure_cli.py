@@ -36,6 +36,21 @@ class StructureCliTest(unittest.TestCase):
                 self.assertIn(explanation, result.stderr)
                 self.assertNotIn("Validated", result.stdout)
 
+    def test_truncated_package_and_import_headers_report_expected_delimiters(self):
+        for source, explanation in (
+            ("package demo", "expected opening package brace"),
+            ("package demo { import demo.Widget", "expected import semicolon"),
+            ("package demo { import demo.Widget }", "expected import semicolon"),
+        ):
+            with self.subTest(source=source):
+                result = self.run_source(source)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(explanation, result.stderr)
+                self.assertNotIn("list index out of range", result.stderr)
+        valid = self.run_source("package demo { import demo.Widget; public class Example {} }")
+        self.assertEqual(valid.returncode, 0, valid.stdout + valid.stderr)
+        self.assertIn("'imports': 1", valid.stdout)
+
     def test_braces_in_literals_do_not_change_structure(self):
         result = self.run_source(
             'package demo { public class Example { var text:String = "{"; } } // }'
