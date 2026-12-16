@@ -245,7 +245,9 @@ class AS3Parser:
         if self.peek().value == "package":
             self.consume("KEYWORD", "package")
             pkg_name = ""
-            while self.peek().value != "{":
+            while not self.is_punctuation("{"):
+                if self.peek().type == "EOF" or self.is_punctuation("}"):
+                    raise SyntaxError(f"Line {self.peek().line}: expected opening package brace")
                 pkg_name += self.consume().value
             self.consume("PUNCT", "{")
             result["package"] = pkg_name.strip()
@@ -255,7 +257,9 @@ class AS3Parser:
                 if self.peek().value == "import":
                     self.consume("KEYWORD", "import")
                     imp_name = ""
-                    while self.peek().value != ";":
+                    while not self.is_punctuation(";"):
+                        if self.peek().type == "EOF" or self.is_punctuation("}"):
+                            raise SyntaxError(f"Line {self.peek().line}: expected import semicolon")
                         imp_name += self.consume().value
                     self.consume("PUNCT", ";")
                     result["imports"].append(imp_name.strip())
