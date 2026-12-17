@@ -3,6 +3,7 @@
 Simple HTTP server to preview the Stencil Studio Web Workbench locally.
 """
 
+import errno
 import http.server
 import socketserver
 import os
@@ -29,15 +30,18 @@ def run():
                 print(" Press Ctrl+C to terminate the server.")
                 print("==========================================================")
                 httpd.serve_forever()
+                return 0
         except OSError as e:
-            if "Address already in use" in str(e):
+            if e.errno == errno.EADDRINUSE:
                 port += 1
             else:
                 raise
+    print(f"Cannot start Stencil Studio: ports {PORT}-{port - 1} are in use.", file=sys.stderr)
+    return 1
 
 if __name__ == "__main__":
     try:
-        run()
+        sys.exit(run())
     except KeyboardInterrupt:
         print("\nServer stopped.")
         sys.exit(0)
