@@ -1,0 +1,51 @@
+"""Check the preview CLI on a disposable range of loopback ports."""
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import unittest
+
+
+SERVER = Path(__file__).resolve().parents[1] / "scripts/serve.py"
+
+
+@contextmanager
+def occupied_range(count):
+    for _ in range(30):
+        with ExitStack() as stack:
+            first = stack.enter_context(socket.socket())
+            first.bind(("127.0.0.1", 0))
+            start = first.getsockname()[1]
+            if start + count > 65535:
+                continue
+            first.listen()
+            try:
+                for port in range(start + 1, start + count):
+                    sock = stack.enter_context(socket.socket())
+                    sock.bind(("127.0.0.1", port))
+                    sock.listen()
+            except OSError:
+                continue
+            yield start
+            return
+    raise RuntimeError("Could not reserve a contiguous loopback port range")
+
+
+class PreviewServerTest(unittest.TestCase):
+    def test_all_candidate_ports_busy_is_reported_as_failure(self):
+        with occupied_range(10) as start:
+            result = subprocess.run(
+                [sys.executable, "-c",
+                 "import runpy, sys; run = runpy.run_path(sys.argv[1])['run']; "
+                 "run.__globals__['PORT'] = int(sys.argv[2]); sys.exit(run())",
+                 str(SERVER), str(start)],
+                capture_output=True, text=True, timeout=10,
+            )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(f"{start}-{start + 9}", result.stderr)
+        self.assertNotIn("running at", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
