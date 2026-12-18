@@ -140,7 +140,12 @@ body, html {
   transition: all 0.15s ease;
 }
 
-.action-btn:hover {
+.action-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.action-btn:hover:not(:disabled) {
   background-color: var(--border-color);
   border-color: var(--border-focus);
 }
