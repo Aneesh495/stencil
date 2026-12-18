@@ -102,6 +102,14 @@
   const canvas = document.getElementById("stage-canvas");
   const ctx = canvas.getContext("2d");
   const tabBtns = document.querySelectorAll(".tab-btn");
+  const exportButton = document.getElementById("btn-export-svg");
+  const canExportSVG = () => state.mode === "bezier" || state.mode === "cassowary";
+  const updateExportButton = () => {
+    const supported = canExportSVG();
+    exportButton.disabled = !supported;
+    exportButton.textContent = supported ? "Export SVG" : "SVG unavailable";
+    exportButton.title = supported ? "" : "SVG export is available in Bezier and Cassowary modes.";
+  };
   const controlGroups = {
     bezier: document.getElementById("controls-bezier"),
     cassowary: document.getElementById("controls-cassowary"),
@@ -133,6 +141,7 @@
       btn.classList.add("active");
       const mode = btn.dataset.mode;
       state.mode = mode;
+      updateExportButton();
 
       Object.keys(controlGroups).forEach(k => {
         controlGroups[k].classList.toggle("hidden", k !== mode);
@@ -297,8 +306,8 @@
     render();
   });
 
-  document.getElementById("btn-export-svg").addEventListener("click", () => {
-    exportCurrentSVG();
+  exportButton.addEventListener("click", () => {
+    if (canExportSVG()) exportCurrentSVG();
   });
 
   // Canvas Interactions: Pan, Zoom, and Control Point Dragging
@@ -1065,6 +1074,7 @@
   }
 
   // Initial setup
+  updateExportButton();
   resizeCanvas();
   render();
 })();
