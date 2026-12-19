@@ -2,6 +2,8 @@
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 import socket
+import runpy
+from unittest.mock import MagicMock, patch
 import subprocess
 import sys
 import unittest
@@ -33,6 +35,13 @@ def occupied_range(count):
 
 
 class PreviewServerTest(unittest.TestCase):
+    def test_local_preview_requests_a_loopback_listener(self):
+        create = MagicMock()
+        run = runpy.run_path(str(SERVER))["run"]
+        with patch("socketserver.TCPServer", create):
+            run()
+        self.assertEqual(create.call_args.args[0], ("127.0.0.1", 8080))
+
     def test_all_candidate_ports_busy_is_reported_as_failure(self):
         with occupied_range(10) as start:
             result = subprocess.run(
