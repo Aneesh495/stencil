@@ -24,9 +24,9 @@ def run():
     port = PORT
     for attempt in range(10):
         try:
-            with socketserver.TCPServer(("", port), Handler) as httpd:
+            with socketserver.TCPServer(("127.0.0.1", port), Handler) as httpd:
                 print("==========================================================")
-                print(f" Stencil Studio running at http://localhost:{port}")
+                print(f" Stencil Studio running at http://127.0.0.1:{port}")
                 print(" Press Ctrl+C to terminate the server.")
                 print("==========================================================")
                 httpd.serve_forever()
