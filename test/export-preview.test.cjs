@@ -19,6 +19,7 @@ test("the preview never downloads a background-only SVG from unsupported modes",
         getBoundingClientRect: () => ({ width: 1000, height: 800 }),
       },
       addEventListener: (name, callback) => callbacks.set(name, callback),
+      input(value) { callbacks.get("input")?.({ target: { value } }); },
       click() { callbacks.get("click")?.(); },
     };
   }
@@ -56,4 +57,14 @@ test("the preview never downloads a background-only SVG from unsupported modes",
   assert.equal(button.disabled, false);
   button.click();
   assert.match(await downloads[1].text(), /<rect x="140" y="180"/);
+  assert.match(await downloads[1].text(), /viewBox="0 0 1000 800"/);
+
+  getElementById("input-cass-width").input("900");
+  button.click();
+  const wide = await downloads[2].text();
+  assert.match(wide, /<rect x="140" y="180" width="900"/);
+  const [, width] = wide.match(/viewBox="0 0 (\d+) 800"/);
+  assert.ok(Number(width) >= 1041, "viewBox must enclose the outer stroke");
+  assert.match(wide, new RegExp(`<rect width="${width}" height="800" fill="#0f1117"`));
+
 });
