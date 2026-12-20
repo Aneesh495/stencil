@@ -763,10 +763,11 @@
     drawHandle(p3, "#38bdf8", "P3 (Anchor)");
   }
 
+  const cassowaryOrigin = { x: 140, y: 180 };
+
   function renderCassowaryMode() {
     const { containerWidth, containerHeight, splitRatio, padding, gap } = state.cassowary;
-    const startX = 140;
-    const startY = 180;
+    const { x: startX, y: startY } = cassowaryOrigin;
 
     // Outer Container
     ctx.strokeStyle = "#4f5b7d";
@@ -1043,8 +1044,12 @@
   }
 
   function exportCurrentSVG() {
-    let svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" width="1000" height="800">\n`;
-    svgContent += `  <rect width="1000" height="800" fill="#0f1117" />\n`;
+    // Keep default dimensions unless the outer Cassowary stroke extends past them.
+    const width = state.mode === "cassowary"
+      ? Math.max(1000, cassowaryOrigin.x + state.cassowary.containerWidth + 1)
+      : 1000;
+    let svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 800" width="${width}" height="800">\n`;
+    svgContent += `  <rect width="${width}" height="800" fill="#0f1117" />\n`;
 
     if (state.mode === "bezier") {
       const { p0, p1, p2, p3 } = state.bezier;
@@ -1052,7 +1057,7 @@
       svgContent += `  <path d="M ${p0.x} ${p0.y} C ${p1.x} ${p1.y}, ${p2.x} ${p2.y}, ${p3.x} ${p3.y}" fill="none" stroke="#38bdf8" stroke-width="3" />\n`;
     } else if (state.mode === "cassowary") {
       const { containerWidth, containerHeight, splitRatio, padding, gap } = state.cassowary;
-      const startX = 140, startY = 180;
+      const { x: startX, y: startY } = cassowaryOrigin;
       const innerW = containerWidth - (padding * 2) - gap;
       const innerH = containerHeight - (padding * 2);
       const box1W = innerW * splitRatio;
