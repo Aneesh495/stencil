@@ -26,7 +26,7 @@ def run():
         try:
             with socketserver.TCPServer(("127.0.0.1", port), Handler) as httpd:
                 print("==========================================================")
-                print(f" Stencil Studio running at http://127.0.0.1:{port}")
+                print(f" Stencil Studio running at http://127.0.0.1:{port}", flush=True)
                 print(" Press Ctrl+C to terminate the server.")
                 print("==========================================================")
                 httpd.serve_forever()
