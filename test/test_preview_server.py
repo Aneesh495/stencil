@@ -2,11 +2,13 @@
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 import socket
+import selectors
 import runpy
 from unittest.mock import MagicMock, patch
 import subprocess
 import sys
 import unittest
+from urllib.request import urlopen
 
 
 SERVER = Path(__file__).resolve().parents[1] / "scripts/serve.py"
@@ -41,6 +43,27 @@ class PreviewServerTest(unittest.TestCase):
         with patch("socketserver.TCPServer", create):
             run()
         self.assertEqual(create.call_args.args[0], ("127.0.0.1", 8080))
+
+    def test_piped_startup_reports_the_bound_port_before_shutdown(self):
+        with occupied_range(1) as start:
+            command = [
+                sys.executable, "-E", "-c",
+                "import runpy,sys; run=runpy.run_path(sys.argv[1])['run']; "
+                "run.__globals__['PORT']=int(sys.argv[2]); sys.exit(run())",
+                str(SERVER), str(start),
+            ]
+            with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+                try:
+                    with selectors.DefaultSelector() as readable:
+                        readable.register(proc.stdout, selectors.EVENT_READ)
+                        self.assertTrue(readable.select(2), "startup did not flush its listening URL")
+                    self.assertIn(b"Stencil Studio", proc.stdout.readline() + proc.stdout.readline())
+                    url = f"http://127.0.0.1:{start + 1}/"
+                    with urlopen(url, timeout=2) as response:
+                        self.assertEqual(response.status, 200)
+                finally:
+                    proc.terminate()
+                    proc.communicate(timeout=5)
 
     def test_all_candidate_ports_busy_is_reported_as_failure(self):
         with occupied_range(10) as start:
