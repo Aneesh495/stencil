@@ -19,6 +19,8 @@ test("the preview never downloads a background-only SVG from unsupported modes",
         getBoundingClientRect: () => ({ width: 1000, height: 800 }),
       },
       addEventListener: (name, callback) => callbacks.set(name, callback),
+      dispatch(name, event) { callbacks.get(name)?.(event); },
+      getBoundingClientRect: () => ({ left: 0, top: 0 }),
       input(value) { callbacks.get("input")?.({ target: { value } }); },
       click() { callbacks.get("click")?.(); },
     };
@@ -34,8 +36,9 @@ test("the preview never downloads a background-only SVG from unsupported modes",
     querySelectorAll: (selector) => selector === ".tab-btn" ? modes : [],
     createElement: () => ({ click() {} }),
   };
+  const windowCallbacks = new Map();
   runInNewContext(readFileSync(join(__dirname, "../web/app.js"), "utf8"), {
-    document, window: { addEventListener() {} }, performance, Blob,
+    document, window: { addEventListener(name, callback) { windowCallbacks.set(name, callback); } }, performance, Blob,
     URL: {
       createObjectURL(blob) { downloads.push(blob); return "blob:preview"; },
       revokeObjectURL() {},
@@ -66,5 +69,25 @@ test("the preview never downloads a background-only SVG from unsupported modes",
   const [, width] = wide.match(/viewBox="0 0 (\d+) 800"/);
   assert.ok(Number(width) >= 1041, "viewBox must enclose the outer stroke");
   assert.match(wide, new RegExp(`<rect width="${width}" height="800" fill="#0f1117"`));
+
+  // Move the curve endpoints outside the default document in opposite directions.
+  modes[0].click();
+  const canvas = getElementById("stage-canvas");
+  function drag(x, y, toX, toY) {
+    canvas.dispatch("mousedown", { button: 0, clientX: x, clientY: y });
+    windowCallbacks.get("mousemove")({ clientX: toX, clientY: toY });
+    windowCallbacks.get("mouseup")();
+  }
+  drag(180, 480, -150, -80);
+  drag(740, 520, 1250, 950);
+  button.click();
+  const moved = await downloads[3].text();
+  assert.match(moved, /M -150 -80 C/);
+  assert.match(moved, /1250 950/);
+  const bounds = moved.match(/viewBox="(-?\d+) (-?\d+) (\d+) (\d+)"/).slice(1).map(Number);
+  const [left, top, w, h] = bounds;
+  assert.ok(left <= -152 && top <= -82 && left + w >= 1252 && top + h >= 952,
+            "export must enclose endpoints and their stroke");
+  assert.match(moved, new RegExp(`<rect width="${w}" height="${h}" x="${left}" y="${top}" fill="#0f1117"`));
 
 });
