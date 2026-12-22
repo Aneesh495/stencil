@@ -1044,12 +1044,26 @@
   }
 
   function exportCurrentSVG() {
-    // Keep default dimensions unless the outer Cassowary stroke extends past them.
-    const width = state.mode === "cassowary"
-      ? Math.max(1000, cassowaryOrigin.x + state.cassowary.containerWidth + 1)
-      : 1000;
-    let svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 800" width="${width}" height="800">\n`;
-    svgContent += `  <rect width="${width}" height="800" fill="#0f1117" />\n`;
+    // Keep the default document, enlarging it to include artwork and strokes.
+    let left = 0, top = 0, right = 1000, bottom = 800;
+    if (state.mode === "cassowary") {
+      right = Math.max(right, cassowaryOrigin.x + state.cassowary.containerWidth + 1);
+    } else if (state.mode === "bezier") {
+      // A cubic Bezier is contained in its control hull. This conservative
+      // bound avoids clipping without relying on floating-point extrema.
+      const { p0, p1, p2, p3 } = state.bezier;
+      const xs = [p0.x, p1.x, p2.x, p3.x];
+      const ys = [p0.y, p1.y, p2.y, p3.y];
+      const strokeRadius = 1.5;
+      left = Math.min(left, Math.floor(Math.min(...xs) - strokeRadius));
+      top = Math.min(top, Math.floor(Math.min(...ys) - strokeRadius));
+      right = Math.max(right, Math.ceil(Math.max(...xs) + strokeRadius));
+      bottom = Math.max(bottom, Math.ceil(Math.max(...ys) + strokeRadius));
+    }
+    const width = right - left, height = bottom - top;
+    const offset = left || top ? ` x="${left}" y="${top}"` : "";
+    let svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${width} ${height}" width="${width}" height="${height}">\n`;
+    svgContent += `  <rect width="${width}" height="${height}"${offset} fill="#0f1117" />\n`;
 
     if (state.mode === "bezier") {
       const { p0, p1, p2, p3 } = state.bezier;
