@@ -90,4 +90,26 @@ test("the preview never downloads a background-only SVG from unsupported modes",
             "export must enclose endpoints and their stroke");
   assert.match(moved, new RegExp(`<rect width="${w}" height="${h}" x="${left}" y="${top}" fill="#0f1117"`));
 
+  // Losing window focus can suppress the mouseup and Space keyup events.
+  canvas.dispatch("mousedown", { button: 0, clientX: -150, clientY: -80 });
+  windowCallbacks.get("blur")?.();
+  windowCallbacks.get("mousemove")({ clientX: 150, clientY: 80 });
+  button.click();
+  assert.match(await downloads[4].text(), /M -150 -80 C/,
+               "hover after focus loss must not move the handle");
+
+  windowCallbacks.get("keydown")({ code: "Space" });
+  canvas.dispatch("mousedown", { button: 0, clientX: 300, clientY: 200 });
+  windowCallbacks.get("mousemove")({ clientX: 320, clientY: 220 });
+  assert.equal(getElementById("status-pan").textContent, "20, 20");
+  windowCallbacks.get("blur")?.();
+  windowCallbacks.get("mousemove")({ clientX: 340, clientY: 240 });
+  assert.equal(getElementById("status-pan").textContent, "20, 20",
+               "hover after focus loss must not pan");
+  // A new ordinary left press must not be treated as Space-pan.
+  canvas.dispatch("mousedown", { button: 0, clientX: 320, clientY: 220 });
+  windowCallbacks.get("mousemove")({ clientX: 350, clientY: 250 });
+  windowCallbacks.get("mouseup")();
+  assert.equal(getElementById("status-pan").textContent, "20, 20");
+
 });
