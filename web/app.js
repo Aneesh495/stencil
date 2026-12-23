@@ -362,9 +362,16 @@
     }
   });
 
-  window.addEventListener("mouseup", () => {
+  function stopPointerGesture() {
     state.isPanning = false;
     state.draggedItem = null;
+  }
+
+  window.addEventListener("mouseup", stopPointerGesture);
+  window.addEventListener("blur", () => {
+    // Mouseup and keyup may be delivered elsewhere when the window loses focus.
+    stopPointerGesture();
+    isSpaceDown = false;
   });
 
   canvas.addEventListener("wheel", (e) => {
