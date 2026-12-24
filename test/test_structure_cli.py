@@ -72,6 +72,21 @@ class StructureCliTest(unittest.TestCase):
         self.assertIn("'classes': 1", result.stdout)
 
 
+    def test_numeric_lexing_preserves_exponents_and_rejects_incomplete_numbers(self):
+        sys.path.insert(0, str(VALIDATOR.parent))
+        try:
+            from as3_parser import AS3Lexer
+            values = [token.value for token in AS3Lexer("1e-3 0Xff .5E+2 4.0").tokenize()
+                      if token.type == "NUMBER"]
+            self.assertEqual(values, ["1e-3", "0Xff", ".5E+2", "4.0"])
+        finally:
+            sys.path.pop(0)
+        for number in ("0x", "1e+", "1.2.3"):
+            with self.subTest(number=number):
+                result=self.run_source("package demo { public class Example { var x:Number = "+number+"; } }")
+                self.assertEqual(result.returncode,1,result.stdout+result.stderr)
+                self.assertIn("numeric literal",result.stderr)
+
     def test_discovery_does_not_claim_a_throwing_method_passed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
