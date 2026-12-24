@@ -138,20 +138,19 @@ class AS3Lexer:
             # Numeric literals (hex and decimal floats)
             if c.isdigit() or (c == '.' and self.pos + 1 < self.length and self.source[self.pos + 1].isdigit()):
                 start_col = self.col
-                num_str = ""
-                if c == '0' and self.pos + 1 < self.length and self.source[self.pos + 1] in ('x', 'X'):
-                    num_str += self.source[self.pos:self.pos+2]
-                    self.pos += 2
-                    self.col += 2
-                    while self.pos < self.length and self.source[self.pos] in "0123456789abcdefABCDEF":
-                        num_str += self.source[self.pos]
-                        self.pos += 1
-                        self.col += 1
+                if self.source[self.pos:self.pos+2].lower() == "0x":
+                    match = re.compile(r"0[xX][0-9a-fA-F]+").match(self.source, self.pos)
                 else:
-                    while self.pos < self.length and (self.source[self.pos].isdigit() or self.source[self.pos] == '.'):
-                        num_str += self.source[self.pos]
-                        self.pos += 1
-                        self.col += 1
+                    match = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?").match(self.source, self.pos)
+                if not match:
+                    raise SyntaxError(f"Line {self.line}, column {start_col}: invalid numeric literal")
+                num_str = match.group()
+                tail = self.source[match.end():match.end()+2]
+                if tail and (tail[0].isalnum() or tail[0] in "_$" or
+                             (tail[0] == "." and len(tail) > 1 and tail[1].isdigit())):
+                    raise SyntaxError(f"Line {self.line}, column {start_col}: invalid numeric literal")
+                self.pos += len(num_str)
+                self.col += len(num_str)
                 tokens.append(Token("NUMBER", num_str, self.line, start_col))
                 continue
 
