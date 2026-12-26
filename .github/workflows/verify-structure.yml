@@ -15,3 +15,25 @@ jobs:
       - run: python3 test/test_preview_server.py
       - run: node --test test/export-preview.test.cjs
       - run: make build
+
+  native-quadratic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Compile and run the original ActionScript scalar arithmetic
+        run: |
+          set -eu
+          curl -fLsS --retry 2 https://archive.apache.org/dist/royale/0.9.12/binaries/apache-royale-0.9.12-bin-js.tar.gz -o "$RUNNER_TEMP/royale.tar.gz"
+          echo '0a8350f1b6047913c4e7a23b51f0cd706366189c7d60ffa922a198989b98565d55fc6db5611f37a1f1753f7d2ccac21ccab57df38c0a6cc69e4e48ef035573ae  '"$RUNNER_TEMP/royale.tar.gz" | sha512sum -c -
+          mkdir -p "$RUNNER_TEMP/royale" "$RUNNER_TEMP/quadratic/stencil/core"
+          tar -xzf "$RUNNER_TEMP/royale.tar.gz" -C "$RUNNER_TEMP/royale"
+          cp src/stencil/core/MathUtil.as "$RUNNER_TEMP/quadratic/stencil/core/"
+          cp test/QuadraticRegression.as "$RUNNER_TEMP/quadratic/"
+          compiler="$(find "$RUNNER_TEMP/royale" -type f -name asnodec | head -n 1)"
+          test -n "$compiler"
+          cd "$RUNNER_TEMP/quadratic"
+          bash "$compiler" QuadraticRegression.as
+          node bin/js-debug/index.js

@@ -146,8 +146,19 @@ package stencil.core
             else if (discriminant > 0)
             {
                 var sqrtD:Number = Math.sqrt(discriminant);
-                roots.push((-b - sqrtD) / (2.0 * a));
-                roots.push((-b + sqrtD) / (2.0 * a));
+                // Avoid subtracting nearly equal magnitudes. The second root
+                // follows from Vieta's product, preserving the previous order.
+                var q:Number = b >= 0 ? -0.5 * b - 0.5 * sqrtD : -0.5 * b + 0.5 * sqrtD;
+                if (b >= 0)
+                {
+                    roots.push(q / a);
+                    roots.push(c / q);
+                }
+                else
+                {
+                    roots.push(c / q);
+                    roots.push(q / a);
+                }
             }
             return roots;
         }
