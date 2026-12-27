@@ -31,6 +31,13 @@ package
             check(MathUtil.hypot(0, 0) == 0 &&
                   MathUtil.hypot(Number.MIN_VALUE, 0) == Number.MIN_VALUE, "zero and subnormal");
             trace("3 scaled norm regression controls passed");
+            check(MathUtil.lerp(-1e308, 1e308, 0) == -1e308, "left endpoint");
+            check(MathUtil.lerp(-1e308, 1e308, 1) == 1e308, "right endpoint");
+            check(MathUtil.lerp(-1e308, 1e308, 0.5) == 0, "opposite midpoint");
+            check(Math.abs(MathUtil.lerp(-1e308, 1e308, 0.25) / -5e307 - 1) < 1e-12,
+                  "opposite quarter");
+            check(MathUtil.lerp(2, 6, 0.25) == 3, "ordinary interpolation");
+            trace("5 finite scalar interpolation controls passed");
         }
         private function check(ok:Boolean, label:String):void
         {

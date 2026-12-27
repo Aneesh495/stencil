@@ -45,6 +45,13 @@ package stencil.core
          */
         public static function lerp(a:Number, b:Number, t:Number):Number
         {
+            if (isFinite(a) && isFinite(b) && t >= 0 && t <= 1)
+            {
+                if (t == 0) return a;
+                if (t == 1) return b;
+                // Opposite finite endpoints can have an infinite span.
+                if (!isFinite(b - a)) return a * (1 - t) + b * t;
+            }
             return a + (b - a) * t;
         }
 
