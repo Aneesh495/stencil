@@ -59,8 +59,13 @@ package
                 {
                     result.cost = value;
                     result.count = 1;
+                    result.words = [word.concat()];
                 }
-                else if (value == result.cost) result.count++;
+                else if (value == result.cost)
+                {
+                    result.count++;
+                    result.words.push(word.concat());
+                }
                 return;
             }
             for (var x:int = lo; x <= hi; x++)
@@ -79,10 +84,37 @@ package
                 {
                     var weights:Array = [];
                     for (var i:int = 0; i < n; i++) weights.push(mode == 0 ? 1 : i % 2 + 1);
-                    var oracle:Object = {cost: Number.POSITIVE_INFINITY, count: 0, visits: 0};
+                    var oracle:Object = {cost: Number.POSITIVE_INFINITY, count: 0, visits: 0, words: []};
                     literalVisit(observations, weights, [], -2, 2, oracle);
                     var actual:Object = IsotonicStudy.solve(observations, weights, -2, 2);
                     check(actual.cost == oracle.cost && actual.count == oracle.count, "literal isotonic optimum/count");
+                    var support:Object = IsotonicStudy.positionSupport(observations, weights, -2, 2);
+                    check(support.cost == oracle.cost && support.count == oracle.count, "support root");
+                    for (var order:int = 0; order < int(oracle.count); order++)
+                    {
+                        var expected:Array = oracle.words[order] as Array;
+                        var decoded:Array = IsotonicStudy.unrank(observations, weights, -2, 2, order);
+                        check(decoded.join(",") == expected.join(",") &&
+                              IsotonicStudy.rank(observations, weights, -2, 2, expected) === order,
+                              "literal optimum ordinal and inverse");
+                        counters.ordinals++;
+                    }
+                    check(IsotonicStudy.unrank(observations, weights, -2, 2, oracle.count) == null,
+                          "absent ordinal rejected");
+                    for (var pos:int = 0; pos < n; pos++)
+                    {
+                        var sum:Number = 0;
+                        for (var label:int = -2; label <= 2; label++)
+                        {
+                            var literal:Number = 0;
+                            for each (var w:Array in oracle.words)
+                                if (Number(w[pos]) == label) literal++;
+                            check(support.support[pos][label + 2] == literal, "literal position marginal");
+                            sum += Number(support.support[pos][label + 2]);
+                            counters.marginals++;
+                        }
+                        check(sum == oracle.count, "position support conservation");
+                    }
                     counters.populations++;
                     counters.words += oracle.visits;
                     if (oracle.count > 1) counters.ties++;
@@ -99,10 +131,10 @@ package
 
         private function verifyIsotonicStudy():void
         {
-            var counters:Object = {populations: 0, words: 0, ties: 0};
+            var counters:Object = {populations: 0, words: 0, ties: 0, ordinals: 0, marginals: 0};
             for (var n:int = 1; n <= 4; n++) literalCases(n, [], counters);
             check(counters.populations == 240 && counters.words == 13530 &&
-                  counters.ties == 37, "exact finite oracle coverage");
+                  counters.ties == 37 && counters.ordinals == 281 && counters.marginals == 4260, "exact finite oracle coverage");
             // Six descending adjacent pairs have two independent minima
             // each, and their output bands are ordered and disjoint.
             var hard:Object = IsotonicStudy.solve([-7,-8,-5,-6,-3,-4,-1,-2,1,0,3,2],
@@ -115,7 +147,29 @@ package
                   IsotonicStudy.solve([0.5], [1], 0, 2) == null &&
                   IsotonicStudy.solve([0], [1], 0.5, 2) == null &&
                   IsotonicStudy.solve([0], [1], 3, 2) == null, "invalid finite dimensions");
+            var a:Array = [-7,-8,-5,-6,-3,-4,-1,-2,1,0,3,2];
+            var w:Array = [1,1,1,1,1,1,1,1,1,1,1,1];
+            for each (var index:int in [0,1,31,32,62,63])
+            {
+                var ranked:Array = IsotonicStudy.unrank(a, w, -8, 8, index);
+                check(IsotonicStudy.rank(a, w, -8, 8, ranked) === index, "hard optimum inverse");
+            }
+            check(IsotonicStudy.unrank(a, w, -8, 8, 64) == null &&
+                  IsotonicStudy.rank([2,0], [1,3], 0, 2, [2,2]) == null &&
+                  IsotonicStudy.rank([2,0], [1,3], 0, 2, [1,0]) == null,
+                  "invalid and nonoptimal words rejected");
+            var hardSupport:Object = IsotonicStudy.positionSupport(a, w, -8, 8);
+            for (var pos:int = 0; pos < a.length; pos++)
+            {
+                for (var j:int = 0; j < 17; j++)
+                {
+                    var low:int = int(a[int(pos / 2) * 2 + 1]) + 8;
+                    check(hardSupport.support[pos][j] == (j == low || j == low + 1 ? 32 : 0),
+                          "hard independent pair support");
+                }
+            }
             trace("240 literal isotonic populations, 13530 output words, 37 tie classes; hard count 64 passed");
+            trace("281 optimum ordinal inverses and 4260 literal position marginals passed");
         }
 
         private function check(ok:Boolean, label:String):void
