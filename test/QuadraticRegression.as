@@ -24,6 +24,13 @@ package
             results = MathUtil.solveQuadratic(1, 3, 0);
             check(results.length == 2 && results[0] == -3 && results[1] == 0, "zero root");
             trace("8 quadratic regression controls passed");
+            check(MathUtil.hypot(3e200, -4e200) / 5e200 > 1 - 1e-12 &&
+                  MathUtil.hypot(3e200, -4e200) / 5e200 < 1 + 1e-12, "large finite norm");
+            check(MathUtil.hypot(3e-200, 4e-200) / 5e-200 > 1 - 1e-12 &&
+                  MathUtil.hypot(3e-200, 4e-200) / 5e-200 < 1 + 1e-12, "tiny finite norm");
+            check(MathUtil.hypot(0, 0) == 0 &&
+                  MathUtil.hypot(Number.MIN_VALUE, 0) == Number.MIN_VALUE, "zero and subnormal");
+            trace("3 scaled norm regression controls passed");
         }
         private function check(ok:Boolean, label:String):void
         {
