@@ -28,9 +28,10 @@ jobs:
           set -eu
           curl -fLsS --retry 2 https://archive.apache.org/dist/royale/0.9.12/binaries/apache-royale-0.9.12-bin-js.tar.gz -o "$RUNNER_TEMP/royale.tar.gz"
           echo '0a8350f1b6047913c4e7a23b51f0cd706366189c7d60ffa922a198989b98565d55fc6db5611f37a1f1753f7d2ccac21ccab57df38c0a6cc69e4e48ef035573ae  '"$RUNNER_TEMP/royale.tar.gz" | sha512sum -c -
-          mkdir -p "$RUNNER_TEMP/royale" "$RUNNER_TEMP/quadratic/stencil/core"
+          mkdir -p "$RUNNER_TEMP/royale" "$RUNNER_TEMP/quadratic/stencil/core" "$RUNNER_TEMP/quadratic/stencil/study"
           tar -xzf "$RUNNER_TEMP/royale.tar.gz" -C "$RUNNER_TEMP/royale"
           cp src/stencil/core/MathUtil.as "$RUNNER_TEMP/quadratic/stencil/core/"
+          cp src/stencil/study/IsotonicStudy.as "$RUNNER_TEMP/quadratic/stencil/study/"
           cp test/QuadraticRegression.as "$RUNNER_TEMP/quadratic/"
           compiler="$(find "$RUNNER_TEMP/royale" -type f -name asnodec | head -n 1)"
           test -n "$compiler"
