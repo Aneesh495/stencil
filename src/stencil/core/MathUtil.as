@@ -109,7 +109,14 @@ package stencil.core
          */
         public static function hypot(x:Number, y:Number):Number
         {
-            return Math.sqrt(x * x + y * y);
+            // Scale by the larger magnitude before squaring. This retains
+            // finite representable norms even when x*x or y*y overflow or underflow.
+            if (!isFinite(x) || !isFinite(y)) return Math.sqrt(x * x + y * y);
+            var hi:Number = Math.max(Math.abs(x), Math.abs(y));
+            var lo:Number = Math.min(Math.abs(x), Math.abs(y));
+            if (hi == 0) return 0;
+            var ratio:Number = lo / hi;
+            return hi * Math.sqrt(1 + ratio * ratio);
         }
 
         /**
