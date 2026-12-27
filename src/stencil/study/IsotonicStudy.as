@@ -182,5 +182,139 @@ package stencil.study
             }
             return {cost: result.costs[0][0], count: result.counts[0][0], support: support};
         }
+        /** Detached finite certificate; input arrays copied from caller. */
+        public static function certificate(observations:Array, weights:Array,
+                                           lower:Number, upper:Number):Object
+        {
+            var result:Object = tables(observations, weights, lower, upper);
+            if (result == null) return null;
+            var support:Object = positionSupport(observations, weights, lower, upper);
+            return {version: 1, observations: observations.concat(), weights: weights.concat(),
+                    lower: lower, upper: upper, costs: result.costs, counts: result.counts,
+                    cost: support.cost, count: support.count, support: support.support};
+        }
+
+        private static function equalMatrix(actual:*, expected:Array):Boolean
+        {
+            if (!(actual is Array) || actual.length != expected.length) return false;
+            for (var i:int = 0; i < expected.length; i++)
+            {
+                if (!(actual[i] is Array) || actual[i].length != expected[i].length) return false;
+                for (var j:int = 0; j < expected[i].length; j++)
+                    if (typeof actual[i][j] != "number" || actual[i][j] !== expected[i][j]) return false;
+            }
+            return true;
+        }
+
+        /**
+         * Verify the detached certificate with a separate quadratic-width
+         * recurrence and independently computed prefix minima. Never calls
+         * tables, branchMass, solve, rank, unrank, or positionSupport.
+         */
+        public static function verifyCertificate(cert:Object):Boolean
+        {
+            if (cert == null || cert.version !== 1 ||
+                !(cert.observations is Array) || !(cert.weights is Array) ||
+                typeof cert.lower != "number" || typeof cert.upper != "number") return false;
+            var observations:Array = cert.observations as Array;
+            var weights:Array = cert.weights as Array;
+            var lower:Number = Number(cert.lower);
+            var upper:Number = Number(cert.upper);
+            if (!valid(observations, weights, lower, upper)) return false;
+            var n:int = observations.length;
+            var width:int = int(upper - lower + 1);
+            var suffixCost:Array = [];
+            var suffixCount:Array = [];
+            suffixCost[n] = [];
+            suffixCount[n] = [];
+            var j:int;
+            for (j = 0; j < width; j++)
+            {
+                suffixCost[n][j] = 0;
+                suffixCount[n][j] = 1;
+            }
+            var i:int;
+            var k:int;
+            var best:Number;
+            var count:Number;
+            var d:Number;
+            var candidate:Number;
+            // Literal all-candidate recurrence for each suffix cell.
+            for (i = n - 1; i >= 0; i--)
+            {
+                suffixCost[i] = [];
+                suffixCount[i] = [];
+                for (j = 0; j < width; j++)
+                {
+                    best = Number.POSITIVE_INFINITY;
+                    count = 0;
+                    for (k = j; k < width; k++)
+                    {
+                        d = lower + k - Number(observations[i]);
+                        candidate = Number(weights[i]) * d * d + Number(suffixCost[i + 1][k]);
+                        if (candidate < best)
+                        {
+                            best = candidate;
+                            count = Number(suffixCount[i + 1][k]);
+                        }
+                        else if (candidate == best) count += Number(suffixCount[i + 1][k]);
+                    }
+                    suffixCost[i][j] = best;
+                    suffixCount[i][j] = count;
+                }
+            }
+            var optimum:Number = Number(suffixCost[0][0]);
+            var mass:Number = Number(suffixCount[0][0]);
+            if (cert.cost !== optimum || cert.count !== mass ||
+                !equalMatrix(cert.costs, suffixCost) || !equalMatrix(cert.counts, suffixCount)) return false;
+            // Prefix states end at an exact label rather than a lower bound.
+            // Factor each optimal word uniquely at the selected position.
+            var prefixCost:Array = [];
+            var prefixCount:Array = [];
+            var support:Array = [];
+            for (i = 0; i < n; i++)
+            {
+                var nextCost:Array = [];
+                var nextCount:Array = [];
+                var row:Array = [];
+                var total:Number = 0;
+                for (j = 0; j < width; j++)
+                {
+                    d = lower + j - Number(observations[i]);
+                    var loss:Number = Number(weights[i]) * d * d;
+                    if (i == 0)
+                    {
+                        best = loss;
+                        count = 1;
+                    }
+                    else
+                    {
+                        best = Number.POSITIVE_INFINITY;
+                        count = 0;
+                        for (k = 0; k <= j; k++)
+                        {
+                            candidate = Number(prefixCost[k]) + loss;
+                            if (candidate < best)
+                            {
+                                best = candidate;
+                                count = Number(prefixCount[k]);
+                            }
+                            else if (candidate == best) count += Number(prefixCount[k]);
+                        }
+                    }
+                    nextCost[j] = best;
+                    nextCount[j] = count;
+                    var matching:Number = best + Number(suffixCost[i + 1][j]) == optimum ?
+                        count * Number(suffixCount[i + 1][j]) : 0;
+                    row[j] = matching;
+                    total += matching;
+                }
+                if (total != mass) return false;
+                support.push(row);
+                prefixCost = nextCost;
+                prefixCount = nextCount;
+            }
+            return equalMatrix(cert.support, support);
+        }
     }
 }
