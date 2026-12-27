@@ -115,6 +115,9 @@ package
                         }
                         check(sum == oracle.count, "position support conservation");
                     }
+                    var proof:Object = IsotonicStudy.certificate(observations, weights, -2, 2);
+                    check(IsotonicStudy.verifyCertificate(proof), "literal population detached verification");
+                    check(proof.cost == oracle.cost && proof.count == oracle.count, "certificate literal optimum");
                     counters.populations++;
                     counters.words += oracle.visits;
                     if (oracle.count > 1) counters.ties++;
@@ -170,6 +173,28 @@ package
             }
             trace("240 literal isotonic populations, 13530 output words, 37 tie classes; hard count 64 passed");
             trace("281 optimum ordinal inverses and 4260 literal position marginals passed");
+            var proof:Object = IsotonicStudy.certificate(a, w, -8, 8);
+            check(IsotonicStudy.verifyCertificate(proof), "hard detached verification");
+            // Caller mutation is not a mutation of the detached certificate.
+            a[0] = 8;
+            w[0] = 4;
+            check(IsotonicStudy.verifyCertificate(proof) && proof.observations[0] == -7 &&
+                  proof.weights[0] == 1, "detached input copies");
+            var altered:Object;
+            for (var change:int = 0; change < 8; change++)
+            {
+                altered = IsotonicStudy.certificate([2,0], [1,3], 0, 2);
+                if (change == 0) altered.cost++;
+                else if (change == 1) altered.count++;
+                else if (change == 2) altered.costs[1][0]++;
+                else if (change == 3) altered.counts[1][0]++;
+                else if (change == 4) altered.support[0][0]++;
+                else if (change == 5) altered.costs.pop();
+                else if (change == 6) altered.weights[0] = 0;
+                else altered.version = 2;
+                check(!IsotonicStudy.verifyCertificate(altered), "altered certificate rejected");
+            }
+            trace("240 independent detached table replays and 8 altered certificates passed");
         }
 
         private function check(ok:Boolean, label:String):void
