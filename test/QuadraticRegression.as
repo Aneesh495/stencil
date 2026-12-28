@@ -38,6 +38,13 @@ package
                   "opposite quarter");
             check(MathUtil.lerp(2, 6, 0.25) == 3, "ordinary interpolation");
             trace("5 finite scalar interpolation controls passed");
+            check(MathUtil.smoothstep(-1e308, 1e308, 0) == 0.5, "finite smoothstep midpoint");
+            check(MathUtil.smoothstep(-1e308, 1e308, -5e307) == 0.15625, "finite smoothstep quarter");
+            check(MathUtil.smoothstep(1e308, -1e308, 5e307) == 0.15625, "reversed finite smoothstep quarter");
+            check(MathUtil.smoothstep(-1e308, 1e308, 1e308) == 1, "finite smoothstep right edge");
+            check(MathUtil.smoothstep(-1e308, 1e308, -1e308) == 0, "finite smoothstep left edge");
+            check(MathUtil.smoothstep(1, 5, 2) == 0.15625, "ordinary smoothstep");
+            trace("6 finite smoothstep regression controls passed");
             new IsotonicRegression();
         }
         private function check(ok:Boolean, label:String):void
