@@ -60,7 +60,19 @@ package stencil.core
          */
         public static function smoothstep(edge0:Number, edge1:Number, x:Number):Number
         {
-            var t:Number = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+            var span:Number = edge1 - edge0;
+            var t:Number;
+            if (isFinite(edge0) && isFinite(edge1) && isFinite(x) && !isFinite(span))
+            {
+                // Opposite finite edges can overflow their difference.
+                // Halving operands preserves the normalized coordinate.
+                t = clamp((x * 0.5 - edge0 * 0.5) /
+                          (edge1 * 0.5 - edge0 * 0.5), 0.0, 1.0);
+            }
+            else
+            {
+                t = clamp((x - edge0) / span, 0.0, 1.0);
+            }
             return t * t * (3.0 - 2.0 * t);
         }
 
