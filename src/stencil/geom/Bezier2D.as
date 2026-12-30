@@ -220,39 +220,40 @@ package stencil.geom
          */
         public function isFlat(tolerance:Number):Boolean
         {
+            if (!(tolerance >= 0.0) || !isFinite(tolerance))
+                throw new Error("Flatness requires a finite, nonnegative tolerance");
             var endPoint:Point2D = (order == 3) ? p3 : p2;
-            var chordDx:Number = endPoint.x - p0.x;
-            var chordDy:Number = endPoint.y - p0.y;
-            var chordLenSq:Number = chordDx * chordDx + chordDy * chordDy;
-
-            if (MathUtil.fuzzyZero(chordLenSq))
-            {
-                return p0.distanceTo(p1) <= tolerance;
-            }
-
-            var d1:Number = pointLineDistance(p1, p0, endPoint, chordDx, chordDy, chordLenSq);
-            if (d1 > tolerance) return false;
-
-            if (order == 3)
-            {
-                var d2:Number = pointLineDistance(p2, p0, endPoint, chordDx, chordDy, chordLenSq);
-                if (d2 > tolerance) return false;
-            }
-
+            if (pointSegmentDistance(p1, p0, endPoint) > tolerance) return false;
+            if (order == 3 && pointSegmentDistance(p2, p0, endPoint) > tolerance) return false;
             return true;
         }
 
-        private static function pointLineDistance(
-            pt:Point2D,
-            lineStart:Point2D,
-            lineEnd:Point2D,
-            dx:Number,
-            dy:Number,
-            lenSq:Number
-        ):Number
+        private static function scaledLength(dx:Number, dy:Number):Number
         {
-            var num:Number = Math.abs(dy * pt.x - dx * pt.y + lineEnd.x * lineStart.y - lineEnd.y * lineStart.x);
-            return num / Math.sqrt(lenSq);
+            var scale:Number = Math.max(Math.abs(dx), Math.abs(dy));
+            if (scale == 0.0) return 0.0;
+            if (!isFinite(scale)) return Number.POSITIVE_INFINITY;
+            return scale * Math.sqrt((dx/scale)*(dx/scale) + (dy/scale)*(dy/scale));
+        }
+
+        /** Distance to the finite chord, not its unbounded supporting line. */
+        private static function pointSegmentDistance(pt:Point2D, a:Point2D, b:Point2D):Number
+        {
+            var dx:Number = b.x-a.x;
+            var dy:Number = b.y-a.y;
+            var px:Number = pt.x-a.x;
+            var py:Number = pt.y-a.y;
+            if (!isFinite(dx) || !isFinite(dy) || !isFinite(px) || !isFinite(py))
+                return Number.POSITIVE_INFINITY;
+            var scale:Number = Math.max(Math.abs(dx), Math.abs(dy));
+            if (scale == 0.0) return scaledLength(px, py);
+            var ux:Number = dx/scale;
+            var uy:Number = dy/scale;
+            var t:Number = ((px/scale)*ux + (py/scale)*uy)/(ux*ux + uy*uy);
+            if (isNaN(t)) return Number.POSITIVE_INFINITY;
+            if (t <= 0.0) return scaledLength(px, py);
+            if (t >= 1.0) return scaledLength(pt.x-b.x, pt.y-b.y);
+            return scaledLength(px-t*dx, py-t*dy);
         }
 
         /**
