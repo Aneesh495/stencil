@@ -1,6 +1,7 @@
 package
 {
     import stencil.core.MathUtil;
+    import stencil.geom.Vector2D;
 
     public class QuadraticRegression
     {
@@ -45,6 +46,21 @@ package
             check(MathUtil.smoothstep(-1e308, 1e308, -1e308) == 0, "finite smoothstep left edge");
             check(MathUtil.smoothstep(1, 5, 2) == 0.15625, "ordinary smoothstep");
             trace("6 finite smoothstep regression controls passed");
+            // Independent right angles and near-parallel directions retain
+            // their geometric angle under positive rescaling.
+            var scales:Array = [1e-200, 1e-100, 1, 1e100, 1e200];
+            for each (var sa:Number in scales)
+            {
+                for each (var sb:Number in scales)
+                {
+                    var east:Vector2D = new Vector2D(sa, 0);
+                    check(Math.abs(east.angleBetween(new Vector2D(0, sb)) - Math.PI/2) < 1e-12, "scale invariant quarter turn");
+                    check(Math.abs(east.angleBetween(new Vector2D(-sb, 0)) - Math.PI) < 1e-12, "scale invariant opposite");
+                    check(Math.abs(east.angleBetween(new Vector2D(sb, sb*1e-10)) / 1e-10 - 1) < 1e-12, "near parallel angle");
+                }
+            }
+            check(new Vector2D(0,0).angleBetween(new Vector2D(1,1)) == 0, "zero direction convention");
+            trace("75 scale invariant vector angle controls passed");
             new IsotonicRegression();
         }
         private function check(ok:Boolean, label:String):void
