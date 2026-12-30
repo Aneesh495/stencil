@@ -30,7 +30,10 @@ jobs:
           echo '0a8350f1b6047913c4e7a23b51f0cd706366189c7d60ffa922a198989b98565d55fc6db5611f37a1f1753f7d2ccac21ccab57df38c0a6cc69e4e48ef035573ae  '"$RUNNER_TEMP/royale.tar.gz" | sha512sum -c -
           mkdir -p "$RUNNER_TEMP/royale" "$RUNNER_TEMP/quadratic/stencil/core" "$RUNNER_TEMP/quadratic/stencil/study"
           tar -xzf "$RUNNER_TEMP/royale.tar.gz" -C "$RUNNER_TEMP/royale"
-          cp src/stencil/core/MathUtil.as "$RUNNER_TEMP/quadratic/stencil/core/"
+          cp src/stencil/core/MathUtil.as src/stencil/core/ICloneable.as src/stencil/core/ISerializable.as "$RUNNER_TEMP/quadratic/stencil/core/"
+          mkdir -p "$RUNNER_TEMP/quadratic/stencil/geom"
+          cp src/stencil/geom/{Point2D,Rect2D,Polygon2D}.as "$RUNNER_TEMP/quadratic/stencil/geom/"
+          cp test/PolygonTranslationRegression.as "$RUNNER_TEMP/quadratic/"
           cp src/stencil/study/IsotonicStudy.as "$RUNNER_TEMP/quadratic/stencil/study/"
           cp test/QuadraticRegression.as "$RUNNER_TEMP/quadratic/"
           cp test/IsotonicRegression.as "$RUNNER_TEMP/quadratic/"
@@ -38,6 +41,8 @@ jobs:
           test -n "$compiler"
           cd "$RUNNER_TEMP/quadratic"
           bash "$compiler" QuadraticRegression.as
+          node bin/js-debug/index.js
+          bash "$compiler" PolygonTranslationRegression.as
           node bin/js-debug/index.js
           python3 "$GITHUB_WORKSPACE/tools/package_isotonic_study.py" "$RUNNER_TEMP/isotonic-a.zip"
           python3 "$GITHUB_WORKSPACE/tools/package_isotonic_study.py" "$RUNNER_TEMP/isotonic-b.zip"
