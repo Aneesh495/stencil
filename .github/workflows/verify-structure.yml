@@ -48,6 +48,23 @@ jobs:
           node bin/js-debug/index.js
           bash "$compiler" BezierBoundsRegression.as
           node bin/js-debug/index.js
+          python3 "$GITHUB_WORKSPACE/tools/package_bezier_study.py" "$RUNNER_TEMP/bezier-a.zip"
+          python3 "$GITHUB_WORKSPACE/tools/package_bezier_study.py" "$RUNNER_TEMP/bezier-b.zip"
+          cmp "$RUNNER_TEMP/bezier-a.zip" "$RUNNER_TEMP/bezier-b.zip"
+          python3 -m zipfile -e "$RUNNER_TEMP/bezier-a.zip" "$RUNNER_TEMP/bezier-installed"
+          cd "$RUNNER_TEMP/bezier-installed"
+          python3 package.py "$RUNNER_TEMP/bezier-relocated.zip"
+          cmp "$RUNNER_TEMP/bezier-a.zip" "$RUNNER_TEMP/bezier-relocated.zip"
+          bash "$compiler" BezierChordRegression.as
+          node bin/js-debug/index.js
+          bash "$compiler" BezierBoundsRegression.as
+          node bin/js-debug/index.js
+          bash "$compiler" BezierStudy.as
+          node bin/js-debug/index.js > "$RUNNER_TEMP/bezier-receipt.txt"
+          python3 verify.py "$RUNNER_TEMP/bezier-receipt.txt"
+          sha256sum "$RUNNER_TEMP/bezier-a.zip"
+          wc -c "$RUNNER_TEMP/bezier-a.zip"
+          cd "$RUNNER_TEMP/quadratic"
           python3 "$GITHUB_WORKSPACE/tools/package_isotonic_study.py" "$RUNNER_TEMP/isotonic-a.zip"
           python3 "$GITHUB_WORKSPACE/tools/package_isotonic_study.py" "$RUNNER_TEMP/isotonic-b.zip"
           cmp "$RUNNER_TEMP/isotonic-a.zip" "$RUNNER_TEMP/isotonic-b.zip"
@@ -59,3 +76,11 @@ jobs:
           wc -c "$RUNNER_TEMP/isotonic-a.zip"
           bash "$compiler" IsotonicRegression.as
           node bin/js-debug/index.js
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-bezier-source
+          path: |
+            ${{ runner.temp }}/bezier-a.zip
+            ${{ runner.temp }}/bezier-receipt.txt
+          if-no-files-found: error
