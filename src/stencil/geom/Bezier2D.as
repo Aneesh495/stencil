@@ -222,10 +222,112 @@ package stencil.geom
         {
             if (!(tolerance >= 0.0) || !isFinite(tolerance))
                 throw new Error("Flatness requires a finite, nonnegative tolerance");
-            var endPoint:Point2D = (order == 3) ? p3 : p2;
-            if (pointSegmentDistance(p1, p0, endPoint) > tolerance) return false;
-            if (order == 3 && pointSegmentDistance(p2, p0, endPoint) > tolerance) return false;
-            return true;
+            return chordDeviation() <= tolerance;
+        }
+
+        /** Maximum control-point distance from its finite chord.
+         * The control hull bounds the entire subcurve in exact arithmetic.
+         */
+        private function chordDeviation():Number
+        {
+            var e:Point2D = order == 3 ? p3 : p2;
+            var result:Number = pointSegmentDistance(p1, p0, e);
+            if (order == 3) result = Math.max(result, pointSegmentDistance(p2, p0, e));
+            return result;
+        }
+
+        /**
+         * Explicitly bounded flattening. The maximum control distance for
+         * every accepted chord is reported; unresolved limits never return
+         * an apparently complete polyline. Coordinates and tolerances are
+         * binary64, so the reported bound is floating-point evaluated.
+         */
+        public function flattenBounded(tolerance:Number, maxDepth:int = 16, maxSegments:int = 65536):Object
+        {
+            if (!(tolerance >= 0.0) || !isFinite(tolerance) ||
+                maxDepth < 0 || maxDepth > 16 || maxSegments < 1 || maxSegments > 65536)
+                throw new Error("Invalid bounded flattening parameters");
+            var stack:Array = [{ curve: this, depth: 0 }];
+            var points:Array = [p0.clone() as Point2D];
+            var observed:Number = 0.0;
+            while (stack.length > 0)
+            {
+                var item:Object = stack.pop();
+                var curve:Bezier2D = item.curve as Bezier2D;
+                var depth:int = int(item.depth);
+                var deviation:Number = curve.chordDeviation();
+                if (deviation <= tolerance)
+                {
+                    if (points.length - 1 >= maxSegments)
+                        return { status: "unresolved", reason: "segments", points: null };
+                    observed = Math.max(observed, deviation);
+                    points.push((curve.order == 3 ? curve.p3 : curve.p2).clone() as Point2D);
+                }
+                else
+                {
+                    if (depth >= maxDepth)
+                        return { status: "unresolved", reason: "depth", points: null };
+                    // Every pending item must contribute at least one chord.
+                    if (points.length - 1 + stack.length + 2 > maxSegments)
+                        return { status: "unresolved", reason: "segments", points: null };
+                    var parts:Object = curve.splitAt(0.5);
+                    stack.push({ curve: parts.right, depth: depth + 1 });
+                    stack.push({ curve: parts.left, depth: depth + 1 });
+                }
+            }
+            return { status: "bounded", points: points, maxDeviation: observed,
+                     segments: points.length - 1 };
+        }
+
+        /** Bounds arc length by summing endpoint chords and control polygons.
+         * These enclose the true length in real arithmetic. Report failure
+         * rather than invent convergence when the finite limits are reached.
+         */
+        public function arcLengthBounded(tolerance:Number, maxDepth:int = 16, maxSegments:int = 65536):Object
+        {
+            if (!(tolerance > 0.0) || !isFinite(tolerance) ||
+                maxDepth < 0 || maxDepth > 16 || maxSegments < 1 || maxSegments > 65536)
+                throw new Error("Invalid bounded length parameters");
+            var stack:Array = [{ curve: this, depth: 0, allowance: tolerance }];
+            var lower:Number = 0.0;
+            var upper:Number = 0.0;
+            var leaves:int = 0;
+            while (stack.length > 0)
+            {
+                var item:Object = stack.pop();
+                var c:Bezier2D = item.curve as Bezier2D;
+                var depth:int = int(item.depth);
+                var allowance:Number = Number(item.allowance);
+                var end:Point2D = c.order == 3 ? c.p3 : c.p2;
+                var chord:Number = scaledLength(end.x-c.p0.x, end.y-c.p0.y);
+                var poly:Number = scaledLength(c.p1.x-c.p0.x, c.p1.y-c.p0.y)
+                    + scaledLength(c.p2.x-c.p1.x, c.p2.y-c.p1.y);
+                if (c.order == 3)
+                    poly += scaledLength(c.p3.x-c.p2.x, c.p3.y-c.p2.y);
+                if (!isFinite(chord) || !isFinite(poly))
+                    return { status: "unresolved", reason: "nonfinite" };
+                poly = Math.max(poly, chord);
+                if (poly-chord <= allowance)
+                {
+                    if (leaves >= maxSegments) return { status: "unresolved", reason: "segments" };
+                    lower += chord;
+                    upper += poly;
+                    leaves++;
+                }
+                else
+                {
+                    if (depth >= maxDepth) return { status: "unresolved", reason: "depth" };
+                    if (leaves + stack.length + 2 > maxSegments)
+                        return { status: "unresolved", reason: "segments" };
+                    var parts:Object = c.splitAt(0.5);
+                    stack.push({ curve: parts.right, depth: depth+1, allowance: allowance/2 });
+                    stack.push({ curve: parts.left, depth: depth+1, allowance: allowance/2 });
+                }
+            }
+            if (!isFinite(lower) || !isFinite(upper) || upper-lower > tolerance)
+                return { status: "unresolved", reason: "rounding" };
+            return { status: "bounded", lower: lower, upper: upper,
+                     estimate: lower+(upper-lower)/2, segments: leaves };
         }
 
         private static function scaledLength(dx:Number, dy:Number):Number
