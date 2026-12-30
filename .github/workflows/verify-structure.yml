@@ -32,7 +32,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/royale.tar.gz" -C "$RUNNER_TEMP/royale"
           cp src/stencil/core/MathUtil.as src/stencil/core/ICloneable.as src/stencil/core/ISerializable.as "$RUNNER_TEMP/quadratic/stencil/core/"
           mkdir -p "$RUNNER_TEMP/quadratic/stencil/geom"
-          cp src/stencil/geom/{Point2D,Rect2D,Polygon2D}.as "$RUNNER_TEMP/quadratic/stencil/geom/"
+          cp src/stencil/geom/{Point2D,Rect2D,Polygon2D,Vector2D}.as "$RUNNER_TEMP/quadratic/stencil/geom/"
           cp test/PolygonTranslationRegression.as "$RUNNER_TEMP/quadratic/"
           cp src/stencil/study/IsotonicStudy.as "$RUNNER_TEMP/quadratic/stencil/study/"
           cp test/QuadraticRegression.as "$RUNNER_TEMP/quadratic/"

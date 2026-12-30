@@ -89,14 +89,15 @@ package stencil.geom
 
         public function angleBetween(other:Vector2D):Number
         {
-            var dotVal:Number = dot(other);
-            var lenProduct:Number = magnitude * other.magnitude;
-            if (MathUtil.fuzzyZero(lenProduct))
-            {
-                return 0.0;
-            }
-            var cosTheta:Number = MathUtil.clamp(dotVal / lenProduct, -1.0, 1.0);
-            return Math.acos(cosTheta);
+            var sa:Number = Math.max(Math.abs(dx), Math.abs(dy));
+            var sb:Number = Math.max(Math.abs(other.dx), Math.abs(other.dy));
+            if (sa == 0 || sb == 0) return 0.0;
+            if (!isFinite(sa) || !isFinite(sb)) return NaN;
+            var ax:Number = dx / sa, ay:Number = dy / sa;
+            var bx:Number = other.dx / sb, by:Number = other.dy / sb;
+            // atan2 uses both the cross and dot products. It retains a small
+            // angle even when a rounded cosine would be indistinguishable from 1.
+            return Math.atan2(Math.abs(ax*by-ay*bx), ax*bx+ay*by);
         }
 
         /**
