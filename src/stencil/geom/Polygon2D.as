@@ -47,13 +47,17 @@ package stencil.geom
             var n:int = vertices.length;
             if (n < 3) return 0.0;
 
+            var origin:Point2D = vertices[0] as Point2D;
             var sum:Number = 0.0;
             for (var i:int = 0; i < n; i++)
             {
                 var j:int = (i + 1) % n;
                 var p1:Point2D = vertices[i] as Point2D;
                 var p2:Point2D = vertices[j] as Point2D;
-                sum += (p1.x * p2.y - p2.x * p1.y);
+                // The determinant is translation invariant; use local coordinates
+                // to avoid cancellation between products of large world offsets.
+                sum += (p1.x-origin.x) * (p2.y-origin.y) -
+                       (p2.x-origin.x) * (p1.y-origin.y);
             }
 
             return sum * 0.5;
@@ -79,6 +83,7 @@ package stencil.geom
             if (n == 1) return (vertices[0] as Point2D).clone() as Point2D;
             if (n == 2) return (vertices[0] as Point2D).midpoint(vertices[1] as Point2D);
 
+            var origin:Point2D = vertices[0] as Point2D;
             var sArea:Number = signedArea();
             if (MathUtil.fuzzyZero(sArea))
             {
@@ -86,10 +91,10 @@ package stencil.geom
                 var cySimple:Number = 0.0;
                 for (var k:int = 0; k < n; k++)
                 {
-                    cxSimple += vertices[k].x;
-                    cySimple += vertices[k].y;
+                    cxSimple += vertices[k].x - origin.x;
+                    cySimple += vertices[k].y - origin.y;
                 }
-                return new Point2D(cxSimple / n, cySimple / n);
+                return new Point2D(origin.x + cxSimple / n, origin.y + cySimple / n);
             }
 
             var factor:Number = 1.0 / (6.0 * sArea);
@@ -101,12 +106,16 @@ package stencil.geom
                 var j:int = (i + 1) % n;
                 var pi:Point2D = vertices[i] as Point2D;
                 var pj:Point2D = vertices[j] as Point2D;
-                var crossTerm:Number = (pi.x * pj.y - pj.x * pi.y);
-                cx += (pi.x + pj.x) * crossTerm;
-                cy += (pi.y + pj.y) * crossTerm;
+                var ax:Number = pi.x - origin.x;
+                var ay:Number = pi.y - origin.y;
+                var bx:Number = pj.x - origin.x;
+                var by:Number = pj.y - origin.y;
+                var crossTerm:Number = ax * by - bx * ay;
+                cx += (ax + bx) * crossTerm;
+                cy += (ay + by) * crossTerm;
             }
 
-            return new Point2D(cx * factor, cy * factor);
+            return new Point2D(origin.x + cx * factor, origin.y + cy * factor);
         }
 
         /**
