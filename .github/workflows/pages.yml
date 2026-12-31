@@ -53,7 +53,7 @@ jobs:
             _site/bezier-receipt.txt
             _site/bezier-source.zip
           if-no-files-found: error
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
