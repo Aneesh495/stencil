@@ -1,35 +1,99 @@
 name: Deploy GitHub Pages
 
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Capture and verify original ActionScript geometry
+        run: |
+          mkdir -p _site
+          cp -a web/. _site/
+          curl -fLsS --retry 2 https://archive.apache.org/dist/royale/0.9.12/binaries/apache-royale-0.9.12-bin-js.tar.gz -o "$RUNNER_TEMP/royale.tar.gz"
+          echo '0a8350f1b6047913c4e7a23b51f0cd706366189c7d60ffa922a198989b98565d55fc6db5611f37a1f1753f7d2ccac21ccab57df38c0a6cc69e4e48ef035573ae  '"$RUNNER_TEMP/royale.tar.gz" | sha512sum -c -
+          mkdir -p "$RUNNER_TEMP/royale"
+          tar -xzf "$RUNNER_TEMP/royale.tar.gz" -C "$RUNNER_TEMP/royale"
+          compiler="$(find "$RUNNER_TEMP/royale" -type f -name asnodec | head -n 1)"
+          test -n "$compiler"
+          python3 tools/package_bezier_study.py _site/bezier-source.zip
+          python3 -m zipfile -e _site/bezier-source.zip "$RUNNER_TEMP/bezier"
+          (cd "$RUNNER_TEMP/bezier" && bash "$compiler" BezierStudy.as && node bin/js-debug/index.js > "$GITHUB_WORKSPACE/_site/bezier-receipt.txt")
+          python3 tools/capture_bezier_pages.py _site
+      - name: Exercise exact native browser controls
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8888 --bind 127.0.0.1 --directory _site &
+          for n in $(seq 1 20); do curl -fsS http://127.0.0.1:8888/native-bezier.json >/dev/null && break; sleep 1; done
+          node test/native-bezier-browser.mjs http://127.0.0.1:8888/ _site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-bezier-pages-evidence
+          path: |
+            _site/native-bezier.json
+            _site/bezier-receipt.txt
+            _site/bezier-source.zip
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
   deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Prepare static site
-        run: |
-          mkdir -p _site
-          cp -a web/. _site/
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+  production-browser:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-bezier-pages-evidence
+          path: native-evidence
+      - name: Verify deployed native capture and assets
+        run: |
+          for n in $(seq 1 25); do
+            curl -fsS https://aneesh495.github.io/stencil/native-bezier.json -o /tmp/native-bezier.json && cmp -s native-evidence/native-bezier.json /tmp/native-bezier.json && break
+            sleep 4
+          done
+          cmp native-evidence/native-bezier.json /tmp/native-bezier.json
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+          node test/native-bezier-browser.mjs https://aneesh495.github.io/stencil/ native-evidence
